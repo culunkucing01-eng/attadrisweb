@@ -1,4 +1,4 @@
-name = "attadris-api"
+name = "attadrisweb"
 main = "src/index.ts"
 compatibility_date = "2025-01-01"
 
@@ -8,6 +8,6 @@ database_name = "attadris"
 database_id = "5703732f-6183-4bfd-96c7-17f9220dd71f"
 migrations_dir = "migrations"
 
-[[r2_buckets]]
-binding = "MEDIA_BUCKET"
-bucket_name = "attadris-media"
+#[[r2_buckets]]
+#binding = "MEDIA_BUCKET"
+#bucket_name = "attadris-media"
