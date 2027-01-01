@@ -50,6 +50,13 @@ export interface PublicTeacher {
   photo_key: string | null;
 }
 
+export interface PublicFaq {
+  id: string;
+  question: string;
+  answer: string;
+  category: string | null;
+}
+
 export interface PublicTestimonial {
   id: string;
   name: string;
@@ -67,13 +74,6 @@ export interface PublicGalleryItem {
   category: string | null;
   media_type: "photo" | "video";
   video_url: string | null;
-}
-
-export interface PublicFaq {
-  id: string;
-  question: string;
-  answer: string;
-  category: string | null;
 }
 
 export interface RegistrationWave {

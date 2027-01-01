@@ -31,7 +31,7 @@ Platform Web Attadris adalah situs informasi Pesantren Tahfizh Al-Qur’an dan p
 - Galeri mendukung item foto/video dalam data. Tampilan halaman galeri serta endpoint ada; perilaku pemutaran video bergantung pada URL yang dikelola.
 - Kontak WhatsApp dibuat dari nomor pengaturan situs jika tersedia.
 - Header dan footer menyediakan navigasi utama, tautan PSB, kontak, dan tautan cepat.
-- Halaman FAQ publik khusus belum ada. Endpoint publik FAQ tersedia tetapi tidak ditemukan pemanggil dari halaman frontend saat ini.
+- FAQ terbit ditampilkan sebagai bagian dari halaman Profil; belum ada route FAQ tersendiri.
 
 ### 4.2 Artikel dan pengumuman — diimplementasikan
 
@@ -41,7 +41,7 @@ Platform Web Attadris adalah situs informasi Pesantren Tahfizh Al-Qur’an dan p
 
 ### 4.3 Profil pesantren — sebagian data dinamis, sebagian statis
 
-- Admin dapat mengelola asatidz, program, testimoni, FAQ, publikasi dan urutan.
+- Admin dapat mengelola asatidz, program, testimoni, dan FAQ beserta status publikasi/urutan; FAQ yang terbit ditampilkan di bagian Profil publik.
 - Program memiliki curriculum serta `daily_schedule_json`.
 - Sejarah, fasilitas, visi, dan misi yang tampil pada frontend masih berisi teks statis atau placeholder; tidak ada tabel/model terpisah untuk keseluruhan profil institusi.
 
@@ -82,7 +82,7 @@ Berikut adalah usulan backlog, **bukan fitur yang sudah aktif**:
 2. **Rotasi dan tata kelola secret:** sediakan prosedur pembaruan `JWT_SECRET`, pertimbangkan invalidasi token lama, validasi konfigurasi pada deployment, dan audit secret yang pernah terekspos.
 3. **Hardening autentikasi:** evaluasi rate limiting login/bootstrap, kebijakan sesi, proteksi CSRF sesuai model token, dan dampak penyimpanan token browser.
 4. **Keandalan PSB:** sediakan halaman pengecekan pendaftaran yang terautentikasi atau berbasis token aman, bukti yang dapat dipulihkan, dan kebijakan retensi/penghapusan dokumen.
-5. **Kelengkapan informasi:** konfirmasi konten profil, fasilitas, FAQ publik dan kontak; tambahkan UI publik hanya setelah kebutuhan konten diputuskan.
+5. **Kelengkapan informasi:** konfirmasi konten profil, fasilitas dan kontak; tambah/ubah FAQ melalui modul admin yang sudah ada.
 6. **Kualitas publikasi:** evaluasi SEO lebih lengkap, aksesibilitas, sanitasi HTML di semua alur konten, serta perilaku video galeri.
 7. **Operasional produksi:** verifikasi konfigurasi Cloudflare Pages/Worker, migrasi D1 remote, CORS `WEB_ORIGIN`, backup, log, dan pemantauan dari dashboard sebelum menyatakan layanan siap.
 

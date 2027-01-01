@@ -150,6 +150,7 @@ function csvCell(value: unknown): string {
 async function downloadRegistrations(
   status: string,
   waveId: string,
+  search: string,
 ): Promise<void> {
   const rows: PsbRegistration[] = [];
   let offset = 0;
@@ -157,6 +158,7 @@ async function downloadRegistrations(
     const params = new URLSearchParams({ limit: "100", offset: String(offset) });
     if (status) params.set("status", status);
     if (waveId) params.set("wave_id", waveId);
+    if (search) params.set("q", search);
     const response = await adminRequest<AdminList<PsbRegistration>>(
       `/psb/registrations?${params}`,
     );
@@ -211,6 +213,8 @@ export function PsbManagerPage() {
   const [waveRefreshKey, setWaveRefreshKey] = useState(0);
   const [statusFilter, setStatusFilter] = useState("");
   const [waveFilter, setWaveFilter] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [searchFilter, setSearchFilter] = useState("");
   const [registrations, setRegistrations] = useState<PsbRegistration[]>([]);
   const [registrationState, setRegistrationState] = useState<
     "loading" | "ready" | "error"
@@ -221,6 +225,7 @@ export function PsbManagerPage() {
   const [nextStatuses, setNextStatuses] = useState<
     Record<string, RegistrationStatus>
   >({});
+  const [nextNotes, setNextNotes] = useState<Record<string, string>>({});
   const [savingStatusId, setSavingStatusId] = useState("");
   const [exporting, setExporting] = useState(false);
   const [actionError, setActionError] = useState("");
@@ -259,6 +264,18 @@ export function PsbManagerPage() {
   }, [waveRefreshKey]);
 
   useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      const nextSearch = searchTerm.trim();
+      if (nextSearch !== searchFilter) {
+        setRegistrationState("loading");
+        setSearchFilter(nextSearch);
+        setOffset(0);
+      }
+    }, 250);
+    return () => window.clearTimeout(timeout);
+  }, [searchFilter, searchTerm]);
+
+  useEffect(() => {
     if (activeTab !== "registrations") return;
     let active = true;
     const params = new URLSearchParams({
@@ -267,6 +284,7 @@ export function PsbManagerPage() {
     });
     if (statusFilter) params.set("status", statusFilter);
     if (waveFilter) params.set("wave_id", waveFilter);
+    if (searchFilter) params.set("q", searchFilter);
     adminRequest<AdminList<PsbRegistration>>(
       `/psb/registrations?${params}`,
     )
@@ -275,6 +293,11 @@ export function PsbManagerPage() {
           setRegistrations(response.data);
           setNextStatuses(
             Object.fromEntries(response.data.map((row) => [row.id, row.status])),
+          );
+          setNextNotes(
+            Object.fromEntries(
+              response.data.map((row) => [row.id, row.notes ?? ""]),
+            ),
           );
           setRegistrationState("ready");
         }
@@ -292,7 +315,7 @@ export function PsbManagerPage() {
     return () => {
       active = false;
     };
-  }, [activeTab, offset, refreshKey, statusFilter, waveFilter]);
+  }, [activeTab, offset, refreshKey, searchFilter, statusFilter, waveFilter]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -350,15 +373,18 @@ export function PsbManagerPage() {
     };
   }, [previewKind, previewRegistration]);
 
-  async function changeRegistrationStatus(row: PsbRegistration) {
+  async function saveRegistrationReview(row: PsbRegistration) {
     const nextStatus = nextStatuses[row.id] ?? row.status;
-    if (nextStatus === row.status) return;
+    const nextNote = nextNotes[row.id] ?? "";
+    const statusChanged = nextStatus !== row.status;
+    const noteChanged = nextNote !== (row.notes ?? "");
+    if (!statusChanged && !noteChanged) return;
     setActionError("");
     setSavingStatusId(row.id);
     try {
       await adminRequest(
         `/psb/registrations/${encodeURIComponent(row.id)}/status`,
-        adminJson("PATCH", { status: nextStatus }),
+        adminJson("PATCH", { status: nextStatus, notes: nextNote }),
       );
       setRegistrationState("loading");
       setRefreshKey((value) => value + 1);
@@ -375,7 +401,7 @@ export function PsbManagerPage() {
     setExporting(true);
     setActionError("");
     try {
-      await downloadRegistrations(statusFilter, waveFilter);
+      await downloadRegistrations(statusFilter, waveFilter, searchFilter);
     } catch (reason) {
       setActionError(
         reason instanceof Error ? reason.message : "File CSV tidak dapat dibuat.",
@@ -437,7 +463,11 @@ export function PsbManagerPage() {
   ) {
     const href = whatsappLink(row);
     const currentStatus = nextStatuses[row.id] ?? row.status;
+    const currentNote = nextNotes[row.id] ?? row.notes ?? "";
+    const hasChanges =
+      currentStatus !== row.status || currentNote !== (row.notes ?? "");
     const statusId = `psb-status-${layout}-${row.id}`;
+    const notesId = `psb-notes-${layout}-${row.id}`;
     return (
       <div className="flex min-w-[15rem] flex-col gap-2">
         <label className="sr-only" htmlFor={statusId}>
@@ -460,13 +490,35 @@ export function PsbManagerPage() {
             </option>
           ))}
         </select>
+        <div>
+          <label
+            className="mb-1 block text-xs font-semibold text-slate-800"
+            htmlFor={notesId}
+          >
+            Catatan verifikasi internal
+          </label>
+          <textarea
+            className="min-h-20 w-full border border-slate-400 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-emerald-900"
+            id={notesId}
+            onChange={(event) =>
+              setNextNotes((current) => ({
+                ...current,
+                [row.id]: event.target.value,
+              }))
+            }
+            value={currentNote}
+          />
+          <p className="mt-1 text-xs text-slate-600">
+            Catatan ini hanya untuk tim PSB.
+          </p>
+        </div>
         <div className="flex flex-wrap gap-2">
           <AdminButton
-            disabled={savingStatusId === row.id || currentStatus === row.status}
-            onClick={() => void changeRegistrationStatus(row)}
+            disabled={savingStatusId === row.id || !hasChanges}
+            onClick={() => void saveRegistrationReview(row)}
             variant="secondary"
           >
-            {savingStatusId === row.id ? "Menyimpan..." : "Simpan status"}
+            {savingStatusId === row.id ? "Menyimpan..." : "Simpan perubahan"}
           </AdminButton>
           {href && (
             <a
@@ -539,6 +591,24 @@ export function PsbManagerPage() {
         <>
           <div className="mb-5 flex flex-col gap-3 border border-slate-300 bg-white p-4 sm:flex-row sm:items-end sm:justify-between">
             <div className="grid flex-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label
+                  className="mb-2 block text-sm font-semibold text-slate-900"
+                  htmlFor="psb-filter-search"
+                >
+                  Cari pendaftar
+                </label>
+                <input
+                  autoComplete="off"
+                  className="min-h-11 w-full border border-slate-400 bg-white px-3 text-sm focus-visible:outline-2 focus-visible:outline-emerald-900"
+                  id="psb-filter-search"
+                  maxLength={100}
+                  onChange={(event) => setSearchTerm(event.target.value)}
+                  placeholder="Nomor, nama, atau telepon wali"
+                  type="search"
+                  value={searchTerm}
+                />
+              </div>
               <div>
                 <label
                   className="mb-2 block text-sm font-semibold text-slate-900"

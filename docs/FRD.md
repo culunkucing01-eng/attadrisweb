@@ -45,8 +45,8 @@ Semua endpoint GET konten memberi `Cache-Control: public, max-age=60, stale-whil
 | `GET /gallery` | Query `page` (default 1), `limit` (default 20, maksimum 100) | `200 {data:[item],pagination:{page,limit,total}}`; termasuk `media_type`, `video_url` | Error infrastruktur D1 |
 | `GET /psb/waves` | — | `200 {data:[gelombang yang status open dan tanggalnya aktif]}` | Error infrastruktur D1 |
 | `GET /faqs` | — | `200 {data:[FAQ terbit]}` | Error infrastruktur D1 |
-| `GET /media/*` | Key harus diawali `media/`; segmen `..` ditolak | `200` byte gambar dengan content type image/jpeg, image/png, atau image/webp; cache 1 jam | `404` key invalid/tidak ada; `415` content type tidak didukung. Memerlukan R2 aktif. |
-| `POST /psb/register` | Multipart: `wave_id`, `applicant_name`, `guardian_name`, `guardian_phone`, `address`, opsional `applicant_birth_date`, opsional `applicant_gender`; wajib file `doc_photo`, `doc_kk`, `doc_akta` | `201 {id,registration_no,status:"submitted"}` | `400` multipart/field/file invalid; `409` gelombang tidak aktif atau nomor tahunan habis; kegagalan R2/D1 dapat menghasilkan error infrastruktur |
+| `GET /media/*` | Key harus diawali `media/`; segmen `..` ditolak | `200` byte gambar dengan content type image/jpeg, image/png, atau image/webp; cache 1 jam | `404` key invalid/tidak ada; `415` content type tidak didukung; `503` binding R2 tidak dikonfigurasi. |
+| `POST /psb/register` | Multipart: `wave_id`, `applicant_name`, `guardian_name`, `guardian_phone`, `address`, opsional `applicant_birth_date`, opsional `applicant_gender`; wajib file `doc_photo`, `doc_kk`, `doc_akta` | `201 {id,registration_no,status:"submitted"}` | `400` multipart/field/file invalid; `409` gelombang tidak aktif atau nomor tahunan habis; `503` binding R2 tidak dikonfigurasi; kegagalan R2/D1 lain dapat menghasilkan error infrastruktur |
 
 Aturan pendaftaran lebih rinci pada bagian alur PSB. Endpoint pendaftaran menyimpan file ke R2 sebelum insert pendaftaran; jika operasi di dalam blok penyimpanan/gagal, kode mencoba menghapus object yang telah diunggah.
 
@@ -82,17 +82,17 @@ Create/update/delete CRUD menulis audit log. Pada resource dengan actor metadata
 | Method & path | Akses | Request | Sukses | Error penting |
 |---|---|---|---|---|
 | `GET /admin/dashboard` | Semua admin | — | `200 {posts,psb_registrations,pending_psb_registrations,open_psb_waves,active_users}` | `401`, `403` |
-| `POST /admin/media/upload` | Konten | Multipart file field `file` | `201 {key,content_type,size}` | `400` file kosong/lebih dari 10 MB; `415` jenis tidak didukung; memerlukan R2 |
-| `GET /admin/psb/registrations?limit=&offset=&status=&wave_id=` | PSB | Filter opsional; halaman default 50, maksimum 100 | `200 {data,limit,offset}`, termasuk data wali, status, catatan dan key dokumen | `401`, `403` |
-| `GET /admin/psb/registrations/:id/documents/:kind` | PSB | `kind`: `photo`, `kk`, atau `akta` | `200` stream dokumen, cache `private, no-store` | `404` jenis/record/key/object tidak ada; `415` tipe bukan JPEG/PNG/WebP/PDF; memerlukan R2 |
-| `PATCH /admin/psb/registrations/:id/status` | PSB | JSON `{status,notes?}`; status `submitted`, `reviewing`, `accepted`, `rejected`, `withdrawn` | `200 {id,status}` | `400` status/catatan invalid; `404` pendaftaran tidak ditemukan |
+| `POST /admin/media/upload` | Konten | Multipart file field `file` | `201 {key,content_type,size}` | `400` file kosong/lebih dari 10 MB; `415` MIME tidak didukung atau isi tidak cocok dengan MIME; `503` binding R2 tidak dikonfigurasi |
+| `GET /admin/psb/registrations?limit=&offset=&status=&wave_id=&q=` | PSB | Filter status/gelombang; `q` opsional mencari nomor pendaftaran, nama calon, nama/telepon wali (maks. 100 karakter); halaman default 50, maksimum 100 | `200 {data,limit,offset}`, termasuk data wali, status, catatan dan key dokumen | `400` `q` lebih dari 100 karakter; `401`, `403` |
+| `GET /admin/psb/registrations/:id/documents/:kind` | PSB | `kind`: `photo`, `kk`, atau `akta` | `200` stream dokumen, cache `private, no-store` | `404` jenis/record/key/object tidak ada; `415` tipe bukan JPEG/PNG/WebP/PDF; `503` binding R2 tidak dikonfigurasi |
+| `PATCH /admin/psb/registrations/:id/status` | PSB | JSON `{status,notes?}`; status `submitted`, `reviewing`, `accepted`, `rejected`, `withdrawn`; kirim `notes` string kosong untuk menghapus catatan | `200 {id,status}` | `400` status/catatan invalid; `404` pendaftaran tidak ditemukan |
 | `GET /admin/audit-logs?limit=&offset=&entity_type=&actor_id=` | Super Admin | Filter opsional; default 50, maksimum 100 | `200 {data,limit,offset}` | `401`, `403` |
 | `GET /admin/users?limit=&offset=` | Super Admin | Pagination | `200 {data,limit,offset}`; tidak mengirim hash password | `401`, `403` |
 | `POST /admin/users` | Super Admin | JSON `{email,name,password,role,is_active?}`; password min 12; role salah satu dari 3 role | `201 {id,changes}` | `400` data invalid; konflik email dapat ditolak D1 |
 | `PATCH /admin/users/:id` | Super Admin | JSON parsial `{email?,name?,password?,role?,is_active?}` | `200 {id,changes}` | `400` field/data invalid atau kosong; `404` user tidak ada; `409` mencegah pencabutan akses sendiri atau menonaktifkan Super Admin aktif terakhir |
 | `DELETE /admin/users/:id` | Super Admin | — | `204` | `404` user tidak ada; `409` tidak boleh menghapus diri sendiri atau Super Admin aktif terakhir |
 
-Jumlah Super Admin aktif dijaga minimal satu. Perubahan user menyimpan field audit tanpa memasukkan hash password ke metadata.
+Jumlah Super Admin aktif dijaga minimal satu. Perubahan user menyimpan field audit tanpa memasukkan hash password ke metadata. Perubahan status/catatan PSB ditulis sebagai `STATUS_CHANGE` dengan daftar nama field dan status terbaru; isi catatan internal tidak dimasukkan ke metadata audit.
 
 ## 3. Skema Cloudflare D1
 
@@ -111,7 +111,7 @@ Sumber kebenaran skema adalah migrations berurutan `0001_init.sql`, `0002_psb_do
 | `psb_registrations` | `id`, `wave_id`, `registration_number` unik, `applicant_name`, `applicant_birth_date`, `applicant_gender` (`male`/`female`/NULL), `guardian_name`, `guardian_phone`, `address`, `status` (`submitted`/`reviewing`/`accepted`/`rejected`/`withdrawn`), `notes`, `reviewed_by`, `reviewed_at`, timestamps. Migrasi 0002 menambahkan `doc_photo_key`, `doc_kk_key`, `doc_akta_key`. |
 | `psb_registration_sequences` | `year` PK, `last_number` integer 1–9999 untuk nomor urut PSB per tahun. |
 | `testimonials` | `id`, `name`, `relationship`, `quote`, `photo_key`, `sort_order`, `is_published`, timestamps. |
-| `faqs` | `id`, `question`, `answer`, `category`, `sort_order`, `is_published`, timestamps. |
+| `faqs` | `id`, `question`, `answer`, `category`, `sort_order`, `is_published`, timestamps. Sudah dibuat pada migrasi `0001_init.sql`; tidak membutuhkan migrasi tambahan untuk menampilkan FAQ. |
 | `audit_logs` | `id`, `actor_id`, `action` (`CREATE`/`UPDATE`/`DELETE`/`STATUS_CHANGE`/`LOGIN`), `entity_type`, `entity_id`, `metadata_json`, `ip_address`, `user_agent`, `created_at`. |
 
 ### Relasi dan integritas referensial
@@ -164,13 +164,14 @@ Sumber kebenaran skema adalah migrations berurutan `0001_init.sql`, `0002_psb_do
 5. Server mengecek ulang gelombang dan waktu, mengalokasikan nomor tahunan sampai maksimal 9999, menyimpan dokumen dengan key di bawah `psb/<registration-id>/`, lalu menyimpan data pendaftaran dengan status awal `submitted`.
 6. Client menampilkan nomor dan nama dari response lalu menyimpan ringkasan bukti di `sessionStorage`. Bukti bukan hasil lookup server dan dapat hilang saat sesi browser berakhir.
 7. Admin PSB memfilter pendaftar, melihat file melalui endpoint terlindungi, memperbarui status/catatan, dan mengekspor hasil filter sebagai CSV.
-8. R2 harus terikat pada runtime untuk langkah penyimpanan dan pratinjau. `MEDIA_BUCKET` saat ini dideklarasikan pada tipe API tetapi binding Worker di konfigurasi dikomentari.
+8. R2 harus terikat pada runtime untuk langkah penyimpanan dan pratinjau. Jika binding tidak dikonfigurasi, upload, penyajian media, registrasi berkas, dan pratinjau dokumen merespons `503` dengan pesan konfigurasi yang jelas. `MEDIA_BUCKET` masih dikomentari di `api/wrangler.toml`.
 
 ## 5. Batas dan validasi teknis tambahan
 
 - Pagination endpoint publik: page default 1, limit default 20, maksimum 100; admin: limit default 50, maksimum 100, offset default 0. Nilai invalid kembali ke default.
 - Pencarian tulisan dibatasi 100 karakter; jenis tulisan dibatasi pada tiga nilai yang didukung.
 - Upload admin: maksimal 10 MiB; MIME JPEG, PNG, WebP, PDF, MP4. Endpoint media publik hanya menyajikan gambar JPEG/PNG/WebP; route dokumen PSB admin menerima JPEG/PNG/WebP/PDF.
+- Handler upload memeriksa signature awal file agar isi cocok dengan MIME yang dinyatakan; validasi MIME/ukuran di browser hanya untuk UX dan tidak menggantikan pemeriksaan server.
 - Nilai role, status, jenis tulisan, publikasi dan relasi juga dilindungi constraint D1.
 - Kode menggunakan prepared statement untuk parameter nilai query; nama tabel/field CRUD berasal dari definisi resource statis dan allowlist.
 - Frontend menggunakan `dompurify` untuk sanitasi pada konten HTML yang dirender; jangan memasukkan HTML mentah tanpa sanitasi.

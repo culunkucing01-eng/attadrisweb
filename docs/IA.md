@@ -1,6 +1,6 @@
 # Information Architecture (IA)
 
-Peta berikut diambil dari routing frontend pada `web/src/App.tsx`, navigasi publik, sidebar admin, dan endpoint API. Route API tertentu (misalnya FAQ) tersedia tanpa halaman publik tersendiri.
+Peta berikut diambil dari routing frontend pada `web/src/App.tsx`, navigasi publik, sidebar admin, dan endpoint API. FAQ tampil sebagai bagian dari halaman Profil; tidak memiliki route terpisah.
 
 ## 1. Sitemap publik
 
@@ -8,6 +8,7 @@ Peta berikut diambil dari routing frontend pada `web/src/App.tsx`, navigasi publ
 flowchart TD
     Home["/ — Beranda"]
     Profile["/profil — Profil pesantren"]
+    FAQ["Bagian FAQ pada /profil"]
     Programs["/program — Daftar program"]
     ProgramDetail["/program/:slug — Detail program"]
     Posts["/tulisan — Daftar tulisan"]
@@ -19,6 +20,7 @@ flowchart TD
     NotFound["* — Halaman tidak ditemukan"]
 
     Home --> Profile
+    Profile --> FAQ
     Home --> Programs
     Programs --> ProgramDetail
     Home --> Posts
@@ -114,7 +116,8 @@ Informasi publik
 │   ├── Testimoni
 │   └── Kontak (whatsapp_psb | whatsapp_humas)
 ├── Profil pesantren
-│   └── Pengajar terbit
+│   ├── Pengajar terbit
+│   └── FAQ terbit
 ├── Program
 │   ├── Slug, deskripsi, gambar
 │   ├── Kurikulum
@@ -180,7 +183,7 @@ flowchart LR
 
 ## 5. Catatan konsistensi implementasi
 
-- Tidak ada route `/faq` pada frontend saat ini meskipun tabel, CRUD admin, dan endpoint `GET /faqs` tersedia.
+- FAQ dikelola pada tab Profil pesantren di panel admin, diambil melalui `GET /faqs`, dan ditampilkan pada bagian FAQ di `/profil`; skemanya sudah ada di migrasi awal.
 - Bukti pendaftaran berdasarkan state dan `sessionStorage`; URL bukti tidak melakukan fetch berdasarkan nomor pendaftaran.
 - Halaman profil menyebut sejarah/fasilitas/visi-misi tetapi beberapa bagian secara eksplisit menampilkan placeholder.
 - Media dan dokumen PSB bergantung pada binding R2 yang saat ini dikomentari dalam `api/wrangler.toml`.

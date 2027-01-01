@@ -8,6 +8,9 @@ database_name = "attadris"
 database_id = "5703732f-6183-4bfd-96c7-17f9220dd71f"
 migrations_dir = "migrations"
 
+# R2 readiness: admin media upload, public media, and PSB documents require this binding.
+# Create the bucket in the Cloudflare dashboard before uncommenting this block.
+# Do not deploy this binding until the bucket is provisioned and verified.
 #[[r2_buckets]]
 #binding = "MEDIA_BUCKET"
 #bucket_name = "attadris-media"

@@ -74,7 +74,7 @@ npm run dev
 
 Frontend default memakai proxy lokal. Jika memakai Worker lain, buat `web/.env.local` dari `web/.env.example` dan isi `VITE_API_URL` dengan base URL Worker tanpa menambahkan path `/api` kecuali deployment memang dirancang demikian. `VITE_API_URL` adalah konfigurasi publik frontend, bukan tempat menyimpan secret.
 
-**Catatan R2 lokal:** `MEDIA_BUCKET` tidak diaktifkan dalam konfigurasi Wrangler. Endpoint upload/media dan pendaftaran dengan dokumen bergantung pada binding tersebut. Jangan menganggap alur itu berfungsi lokal hanya karena tipe TypeScript mendeklarasikan binding; sediakan konfigurasi/bucket lokal sesuai Wrangler sebelum mengujinya.
+**Catatan R2 lokal:** `MEDIA_BUCKET` tidak diaktifkan dalam konfigurasi Wrangler. Endpoint upload/media dan pendaftaran dengan dokumen bergantung pada binding tersebut. Jika binding tidak tersedia, endpoint terkait mengembalikan `503` dengan pesan konfigurasi. Jangan menganggap alur itu berfungsi lokal hanya karena tipe TypeScript mendeklarasikan binding; sediakan konfigurasi/bucket lokal sesuai Wrangler sebelum mengujinya.
 
 Bootstrap awal Super Admin dilakukan sekali dengan `POST /auth/bootstrap`, memakai nama, email valid, dan password minimal 12 karakter. Pastikan secret terkonfigurasi terlebih dahulu; jangan memasukkan kredensial bootstrap ke dokumentasi atau source.
 
@@ -119,7 +119,7 @@ Lakukan deployment hanya setelah mengecek environment, konfigurasi CORS, resourc
 
 4. **Bootstrap Super Admin:** setelah API dan D1 siap, panggil `POST /auth/bootstrap` satu kali melalui kanal aman dengan password kuat. Simpan kredensial di password manager.
 
-5. **R2:** bucket belum terhubung oleh konfigurasi saat ini. Sebelum mengaktifkan R2, buat/konfirmasi bucket di dashboard Cloudflare, verifikasi kebijakan dan akses, lalu aktifkan `[[r2_buckets]]` untuk `MEDIA_BUCKET` sesuai bucket yang benar. Jalankan uji media dan PSB end-to-end.
+5. **R2:** bucket `attadris-media` belum terhubung oleh konfigurasi saat ini. Buat/konfirmasi bucket bernama tepat `attadris-media` di dashboard Cloudflare, verifikasi akses, lalu uncomment blok `[[r2_buckets]]` `MEDIA_BUCKET` di `api/wrangler.toml`. Jalankan uji media dan PSB end-to-end sebelum deploy. Jangan mengaktifkan binding hanya dengan menghapus komentar jika bucket belum tersedia.
 
 6. **Deploy Worker:** dari `api/`, setelah review:
 

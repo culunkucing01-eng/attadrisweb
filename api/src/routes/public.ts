@@ -1,5 +1,9 @@
 import { Hono } from "hono";
 import type { AppEnv } from "../types";
+import {
+  fileMatchesDeclaredType,
+  MEDIA_STORAGE_UNAVAILABLE,
+} from "../utils/media";
 
 const publicRoutes = new Hono<AppEnv>();
 const PUBLIC_CACHE = "public, max-age=60, stale-while-revalidate=300";
@@ -232,6 +236,9 @@ publicRoutes.get("/media/*", async (c) => {
   ) {
     return c.json({ error: "Media not found." }, 404);
   }
+  if (!c.env.MEDIA_BUCKET) {
+    return c.json({ error: MEDIA_STORAGE_UNAVAILABLE }, 503);
+  }
   const object = await c.env.MEDIA_BUCKET.get(key);
   if (!object) {
     return c.json({ error: "Media not found." }, 404);
@@ -258,6 +265,10 @@ publicRoutes.get("/faqs", async (c) => {
 });
 
 publicRoutes.post("/psb/register", async (c) => {
+  if (!c.env.MEDIA_BUCKET) {
+    return c.json({ error: MEDIA_STORAGE_UNAVAILABLE }, 503);
+  }
+
   let form: FormData;
   try {
     form = await c.req.raw.formData();
@@ -308,6 +319,9 @@ publicRoutes.post("/psb/register", async (c) => {
     }
     if (!(value.type in DOCUMENT_TYPES)) {
       return c.json({ error: `${field} must be a JPEG, PNG, WebP, or PDF file.` }, 400);
+    }
+    if (!(await fileMatchesDeclaredType(value))) {
+      return c.json({ error: `${field} content does not match its file type.` }, 400);
     }
   }
 

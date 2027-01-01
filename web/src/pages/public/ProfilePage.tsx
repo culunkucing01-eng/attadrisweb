@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import {
   publicMediaUrl,
   usePublicData,
+  type PublicFaq,
   type PublicTeacher,
 } from "../../lib/publicApi";
 import {
@@ -42,6 +43,9 @@ function TeacherCard({ teacher }: { teacher: PublicTeacher }) {
 
 export function ProfilePage() {
   const { state, reload } = usePublicData<{ data: PublicTeacher[] }>("/api/teachers");
+  const { state: faqState, reload: reloadFaqs } = usePublicData<{ data: PublicFaq[] }>(
+    "/api/faqs",
+  );
   useEffect(() => {
     document.title = "Profil Pesantren | Attadris";
   }, []);
@@ -129,6 +133,65 @@ export function ProfilePage() {
               <EmptyState
                 message="Nama pengasuh dan asatidz belum dipublikasikan."
                 title="Profil pengajar belum tersedia"
+              />
+            ))}
+        </div>
+      </section>
+
+      <section className="mt-12 border-t border-emerald-900/30 pt-12 sm:mt-16 sm:pt-16">
+        <SectionHeading
+          kicker="INFORMASI"
+          title="Pertanyaan yang sering diajukan"
+          description="Jawaban ini dikelola oleh tim pesantren."
+        />
+        <div className="mt-8">
+          {faqState.status === "loading" && <LoadingState title="FAQ" />}
+          {faqState.status === "error" && (
+            <ErrorState
+              action={
+                <button
+                  className="min-h-11 border border-red-900 px-4 text-sm font-semibold hover:bg-red-100 active:bg-red-200"
+                  onClick={reloadFaqs}
+                  type="button"
+                >
+                  Muat ulang
+                </button>
+              }
+              message={faqState.error}
+              title="FAQ belum dapat dimuat"
+            />
+          )}
+          {faqState.status === "ready" &&
+            (faqState.data.data.length ? (
+              <div className="divide-y divide-slate-300 border-y border-slate-400">
+                {faqState.data.data.map((faq) => (
+                  <details className="group py-4" key={faq.id}>
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 font-semibold text-slate-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700 [&::-webkit-details-marker]:hidden">
+                      <span>
+                        {faq.category && (
+                          <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-emerald-900">
+                            {faq.category}
+                          </span>
+                        )}
+                        {faq.question}
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className="shrink-0 text-xl text-emerald-900 transition-transform group-open:rotate-45"
+                      >
+                        +
+                      </span>
+                    </summary>
+                    <p className="max-w-3xl pb-2 pr-8 pt-3 text-sm leading-6 text-slate-700">
+                      {faq.answer}
+                    </p>
+                  </details>
+                ))}
+              </div>
+            ) : (
+              <EmptyState
+                message="Informasi akan ditambahkan oleh tim pesantren."
+                title="Belum ada pertanyaan yang dipublikasikan"
               />
             ))}
         </div>

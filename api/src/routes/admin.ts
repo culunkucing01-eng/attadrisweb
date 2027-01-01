@@ -4,6 +4,10 @@ import type { AppEnv, AuthRole } from "../types";
 import { authMiddleware, requireRole } from "../middleware/auth";
 import { hashPassword } from "../utils/crypto";
 import { writeAuditLog } from "../utils/audit";
+import {
+  fileMatchesDeclaredType,
+  MEDIA_STORAGE_UNAVAILABLE,
+} from "../utils/media";
 
 const adminRoutes = new Hono<AppEnv>();
 const CONTENT_ROLES: AuthRole[] = ["super_admin", "admin_media"];
@@ -378,6 +382,10 @@ registerCrud("/site_settings", {
 });
 
 adminRoutes.post("/media/upload", requireRole(...CONTENT_ROLES), async (c) => {
+  if (!c.env.MEDIA_BUCKET) {
+    return c.json({ error: MEDIA_STORAGE_UNAVAILABLE }, 503);
+  }
+
   let form: FormData;
   try {
     form = await c.req.raw.formData();
@@ -396,6 +404,9 @@ adminRoutes.post("/media/upload", requireRole(...CONTENT_ROLES), async (c) => {
   const extension = MEDIA_TYPES[file.type];
   if (!extension) {
     return c.json({ error: "Unsupported media type." }, 415);
+  }
+  if (!(await fileMatchesDeclaredType(file))) {
+    return c.json({ error: "File content does not match its declared media type." }, 415);
   }
 
   const key = `media/${crypto.randomUUID()}.${extension}`;
@@ -420,6 +431,11 @@ adminRoutes.get("/psb/registrations", requireRole(...PSB_ROLES), async (c) => {
   const { limit, offset } = pageParameters(new URL(c.req.url));
   const status = c.req.query("status");
   const waveId = c.req.query("wave_id");
+  const search = (c.req.query("q") ?? "").trim();
+  if (search.length > 100) {
+    return c.json({ error: "Search query must be 100 characters or fewer." }, 400);
+  }
+
   const conditions: string[] = [];
   const values: string[] = [];
   if (status) {
@@ -429,6 +445,15 @@ adminRoutes.get("/psb/registrations", requireRole(...PSB_ROLES), async (c) => {
   if (waveId) {
     conditions.push("r.wave_id = ?");
     values.push(waveId);
+  }
+  if (search) {
+    conditions.push(
+      `(instr(lower(r.registration_number), lower(?)) > 0
+        OR instr(lower(r.applicant_name), lower(?)) > 0
+        OR instr(lower(r.guardian_name), lower(?)) > 0
+        OR instr(lower(r.guardian_phone), lower(?)) > 0)`,
+    );
+    values.push(search, search, search, search);
   }
   const where = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
   const rows = await c.env.DB.prepare(
@@ -455,6 +480,9 @@ adminRoutes.get(
       : undefined;
     if (!field) {
       return c.json({ error: "Document not found." }, 404);
+    }
+    if (!c.env.MEDIA_BUCKET) {
+      return c.json({ error: MEDIA_STORAGE_UNAVAILABLE }, 503);
     }
 
     const registration = await c.env.DB.prepare(
@@ -534,7 +562,10 @@ adminRoutes.patch(
       action: "STATUS_CHANGE",
       entityType: "psb_registrations",
       entityId: c.req.param("id"),
-      metadata: { status },
+      metadata: {
+        status,
+        fields: ["status", ...(notes === undefined ? [] : ["notes"])],
+      },
       request: c.req.raw,
     });
     return c.json({ id: c.req.param("id"), status });
